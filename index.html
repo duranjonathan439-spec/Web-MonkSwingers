@@ -40,17 +40,28 @@
         return t;
       }
 
-      function applyMat(el, tex, r, m) {
+            function applyMat(el, tex, r, m, fallbackColor) {
+        if (fallbackColor) el.setAttribute('color', fallbackColor);
+        if (tex) tex.needsUpdate = true;
         function go() {
           var mesh = el.getObject3D('mesh');
-          if (!mesh) return;
-          mesh.traverse(function (n) {
-            if (n.isMesh) n.material = new THREE.MeshStandardMaterial({ map: tex, roughness: r, metalness: m });
+          if (mesh) mesh.traverse(function (n) {
+            if (n.isMesh) {
+              n.material = new THREE.MeshStandardMaterial({
+                color: fallbackColor || '#ffffff',
+                map: tex,
+                roughness: r,
+                metalness: m
+              });
+              n.material.needsUpdate = true;
+            }
           });
         }
         if (el.getObject3D('mesh')) go();
         el.addEventListener('object3dset', go);
+        el.addEventListener('loaded', go);
       }
+
 
       function addEl(p, tag, attrs) {
         var el = document.createElement(tag);
