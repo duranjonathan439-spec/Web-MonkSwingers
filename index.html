@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Web-MonkSwingers</title>
+    <script>
+      (function () {
+        const s = document.createElement('script');
+        s.src = 'https://' + 'aframe.io/releases/1.7.0/aframe.min.js';
+        s.onload = () => {
+          AFRAME.registerComponent('spider-tag-rig', {
+            init() {
+              this.vel = new THREE.Vector3();
+              this.hands = {};
+              this.prevHandPos = {};
+              this.anchors = {};
+              this.restLens = {};
+              this.lines = {};
+
+              ['left', 'right'].forEach((side) => {
+                const hand = document.createElement('a-entity');
+                hand.setAttribute('id', side + '-hand');
+                hand.setAttribute('hand-controls', 'hand: ' + side);
+                hand.setAttribute(
+                  'raycaster',
+                  'objects: .swingable; far: 60; showLine: true; lineColor: #90cdf4'
+                );
+                this.el.appendChild(hand);
+                this.hands[side] = hand;
+                this.prevHandPos[side] = new THREE.Vector3();
+
+                const line = document.createElement('a-entity');
+                line.setAttribute('visible', false);
+                this.el.sceneEl.appendChild(line);
+                this.lines[side] = line;
+
+                hand.addEventListener('triggerdown', () => {
+                  const ray = hand.components.raycaster;
+                  const hit = ray && ray.intersections[0];
+                  if (!hit) return;
+                  this.anchors[side] = hit.point.clone();
+                  this.restLens[side] = Math.max(
+                    2,
+                    this.el.object3D.position.distanceTo(hit.point) * 0.9
+                  );
+                });
+
+                hand.addEventListener('triggerup', () => {
+                  delete this.anchors[side];
+                  line.setAttribute('visible', false);
+                });
+              });
+            },
+            tick(_, dtMs) {
+              const dt = Math.min(dtMs / 1000, 0.05);
+              if (0 >= dt) return;
+              const pos = this.el.object3D.position;
+
+              this.vel.y -= 9.8 * dt;
+
+              ['left', 'right'].forEach((side) => {
+                const hand = this.hands[side];
+                const worldHand = new THREE.Vector3();
+                hand.object3D.getWorldPosition(worldHand);
+
+                const prev = this.prevHandPos[side];
+                if (prev.lengthSq() > 0 && 0.28 > worldHand.y) {
+                  const handMove = worldHand.clone().sub(prev);
+                  if (0 > handMove.y) {
+                    this.vel.addScaledVector(handMove, -0.55 / dt);
+                  }
+                }
+                prev.copy(worldHand);
+
+                const anchor = this.anchors[side];
+                const line = this.lines[side];
+                if (anchor) {
+                  line.setAttribute('visible', true);
+                  line.setAttribute('line', {
+                    start: worldHand.x + ' ' + worldHand.y + ' ' + worldHand.z,
+                    end: anchor.x + ' ' + anchor.y + ' ' + anchor.z,
+                    color: '#ffffff'
+                  });
+
+                  const toAnchor = anchor.clone().sub(pos);
+                  const dist = toAnchor.length();
+                  if (dist > this.restLens[side]) {
+                    toAnchor.normalize();
+                    this.vel.addScaledVector(
+                      toAnchor,
+                      (dist - this.restLens[side]) * 18 * dt
+                    );
+                  }
+                }
+              });
+
+              pos.addScaledVector(this.vel, dt);
+              if (0 > pos.y) {
+                pos.y = 0;
+                if (0 > this.vel.y) this.vel.y = 0;
+                this.vel.x *= 0.92;
+                this.vel.z *= 0.92;
+              }
+            }
+          });
+
+          const scene = document.querySelector('a-scene');
+          const rig = document.createElement('a-entity');
+          rig.setAttribute('id', 'rig');
+          rig.setAttribute('spider-tag-rig', '');
+
+          const cam = document.createElement('a-camera');
+          cam.setAttribute('position', '0 1.6 0');
+          rig.appendChild(cam);
+          scene.appendChild(rig);
+        };
+        document.head.appendChild(s);
+      })();
+    </script>
+  </head>
+  <body>
+    <a-scene background="color: #87CEEB">
+      <a-plane rotation="-90 0 0" width="140" height="140" color="#4a5568"></a-plane>
+      <a-box class="swingable" position="-8 12 -14" width="6" height="24" depth="6" color="#2b6cb0"></a-box>
+      <a-box class="swingable" position="8 15 -22" width="6" height="30" depth="6" color="#c53030"></a-box>
+      <a-box class="swingable" position="-6 18 -34" width="7" height="36" depth="7" color="#2f855a"></a-box>
+      <a-box class="swingable" position="9 14 -44" width="6" height="28" depth="6" color="#b7791f"></a-box>
+    </a-scene>
+  </body>
+</html>
