@@ -174,8 +174,6 @@
             }
           }
         });
-  AFRAME.registerComponent('gorilla-loco', {
-          schema: { gravity: { default: -15.5 }, handRadius: { default: 0.24 }, pushBoost: { default: 1.28 }, maxSpeed: { default: 11.5 } },
           init: function () {
             this.vel = new THREE.Vector3();
             this.prev = { left: null, right: null };
