@@ -1,7 +1,8 @@
 (function () {
   function ready(cb) {
     var scene = document.querySelector('a-scene');
-    var rig = document.querySelector('#rig');
+    var rig = document.querySelector('#rig, [gorilla-loco]');
+
     if (scene && rig && window.THREE) {
       cb(scene, rig);
     } else {
