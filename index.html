@@ -130,6 +130,100 @@
               }
             }
           });
+AFRAME.registerComponent('ape-arms', {
+  init() {
+    this.vel = new THREE.Vector3();
+    this.prevHand = { left: null, right: null };
+    this.touchPhase = { left: 0, right: 0 };
+    this.touchDown = { left: false, right: false };
+
+    const makeArm = (id) => {
+      const arm = document.createElement('a-box');
+      arm.setAttribute('id', id);
+      arm.setAttribute('color', '#111111');
+      arm.setAttribute('width', '0.26');
+      arm.setAttribute('height', '0.26');
+      arm.setAttribute('depth', '1.0');
+      this.el.appendChild(arm);
+      return arm;
+    };
+    this.leftArm = makeArm('ape-arm-left');
+    this.rightArm = makeArm('ape-arm-right');
+
+    const makeBtn = (label, side, leftCss) => {
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      btn.style.cssText =
+        `position:fixed;bottom:22px;${leftCss};z-index:99;width:78px;height:78px;` +
+        'border-radius:50%;border:2px solid #fff;background:rgba(17,17,17,0.75);' +
+        'color:#fff;font:bold 16px sans-serif;touch-action:none;';
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.touchDown[side] = true;
+      });
+      const release = () => { this.touchDown[side] = false; };
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      document.body.appendChild(btn);
+    };
+    makeBtn('L ARM', 'left', 'left:22px');
+    makeBtn('R ARM', 'right', 'right:22px');
+  },
+  tick(_, dtMs) {
+    const dt = Math.min((dtMs || 16) / 1000, 0.05);
+    const rigPos = this.el.object3D.position;
+    const spider =
+      this.el.components['spider-tag-rig'] ||
+      Object.values(this.el.components).find((c) => c.hands);
+
+    const stepArm = (side, arm, shoulderX) => {
+      const shoulder = new THREE.Vector3(shoulderX, 1.25, -0.35);
+      let handLocal;
+
+      const vrHand = spider && spider.hands && spider.hands[side];
+      if (vrHand && vrHand.object3D.position.lengthSq() > 0.0001) {
+        handLocal = vrHand.object3D.position.clone();
+      } else {
+        if (this.touchDown[side]) this.touchPhase[side] += dt * 7;
+        const p = this.touchPhase[side];
+        handLocal = new THREE.Vector3(
+          shoulderX * 1.15,
+          this.touchDown[side] ? Math.sin(p) * 0.65 + 0.35 : 0.7,
+          this.touchDown[side] ? -0.95 + Math.cos(p) * 0.55 : -1.05
+        );
+      }
+
+      const handWorld = this.el.object3D.localToWorld(handLocal.clone());
+      const prev = this.prevHand[side];
+
+      if (prev && handWorld.y <= 0.12) {
+        const delta = handWorld.clone().sub(prev);
+        this.vel.x -= delta.x * 1.35 / Math.max(dt, 0.016) * dt * 8;
+        this.vel.z -= delta.z * 1.35 / Math.max(dt, 0.016) * dt * 8;
+        this.vel.y = Math.max(this.vel.y, Math.max(0, -delta.y) * 14 + 2.6);
+      }
+      this.prevHand[side] = handWorld;
+
+      const mid = shoulder.clone().add(handLocal).multiplyScalar(0.5);
+      const len = Math.max(0.25, shoulder.distanceTo(handLocal));
+      arm.object3D.position.copy(mid);
+      arm.object3D.scale.set(1, 1, len);
+      arm.object3D.lookAt(handWorld);
+    };
+
+    stepArm('left', this.leftArm, -0.55);
+    stepArm('right', this.rightArm, 0.55);
+
+    this.vel.y -= 14 * dt;
+    rigPos.addScaledVector(this.vel, dt);
+    this.vel.multiplyScalar(0.96);
+
+    if (rigPos.y < 0) {
+      rigPos.y = 0;
+      if (this.vel.y < 0) this.vel.y = 0;
+    }
+  }
+});
 
           const scene = document.querySelector('a-scene');
 
