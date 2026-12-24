@@ -118,7 +118,63 @@
           }
         });
 
-        AFRAME.registerComponent('gorilla-loco', {
+              AFRAME.registerComponent('gorilla-loco', {
+          schema: { gravity: { default: -14.5 }, armReach: { default: 0.72 }, pushBoost: { default: 1.85 }, maxSpeed: { default: 12.0 } },
+          init: function () {
+            this.vel = new THREE.Vector3();
+            this.prevLocal = { left: null, right: null };
+            this.rx = 0;
+            this.turnLock = false;
+            var self = this;
+            var r = document.querySelector('#ape-arm-right');
+            if (r) r.addEventListener('thumbstickmoved', function (e) { self.rx = e.detail.x; });
+          },
+          tick: function (_, dtMs) {
+            var dt = Math.min((dtMs || 16) / 1000, 0.05);
+            var rigObj = this.el.object3D;
+            if (Math.abs(this.rx) > 0.65 && !this.turnLock) {
+              rigObj.rotation.y -= Math.sign(this.rx) * (Math.PI / 4);
+              this.turnLock = true;
+            } else if (0.3 > Math.abs(this.rx)) {
+              this.turnLock = false;
+            }
+            var hands = [
+              { k: 'left', el: document.querySelector('#ape-arm-left') },
+              { k: 'right', el: document.querySelector('#ape-arm-right') }
+            ];
+            var up = new THREE.Vector3(0, 1, 0);
+            var pushed = false;
+            var launch = new THREE.Vector3();
+            for (var i = 0; hands.length > i; i++) {
+              var h = hands[i];
+              if (!h.el) continue;
+              var localNow = h.el.object3D.position.clone();
+              var handHeight = rigObj.position.y + localNow.y;
+              var prev = this.prevLocal[h.k];
+              if (this.data.armReach >= handHeight && prev) {
+                var localVel = localNow.clone().sub(prev).divideScalar(dt);
+                localVel.applyAxisAngle(up, rigObj.rotation.y);
+                launch.addScaledVector(localVel, -this.data.pushBoost);
+                pushed = true;
+              }
+              this.prevLocal[h.k] = localNow;
+            }
+            if (pushed) {
+              if (launch.length() > this.data.maxSpeed) launch.setLength(this.data.maxSpeed);
+              this.vel.copy(launch);
+            } else {
+              this.vel.y += this.data.gravity * dt;
+            }
+            rigObj.position.addScaledVector(this.vel, dt);
+            if (0 > rigObj.position.y) {
+              rigObj.position.y = 0;
+              if (0 > this.vel.y) this.vel.y = 0;
+              this.vel.x *= 0.9;
+              this.vel.z *= 0.9;
+            }
+          }
+        });
+  AFRAME.registerComponent('gorilla-loco', {
           schema: { gravity: { default: -15.5 }, handRadius: { default: 0.24 }, pushBoost: { default: 1.28 }, maxSpeed: { default: 11.5 } },
           init: function () {
             this.vel = new THREE.Vector3();
