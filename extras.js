@@ -170,8 +170,8 @@
   }
 
   function upgradeBuildingsAndColliders(scene, rig, monster) {
-    var boxes = [];
-    var seen = [];
+    var boxes = new Array();
+    var seen = new Array();
     var variants = [0, 1, 2, 3].map(function (i) {
       var m = makeBuildingMaps(i);
       return new THREE.MeshStandardMaterial({
@@ -189,7 +189,7 @@
 
     scene.object3D.updateMatrixWorld(true);
     scene.object3D.traverse(function (obj) {
-      if (!obj.isMesh || !obj.visible) return;
+      if (!obj.isMesh || !obj.visible || obj.userData.isLedge) return;
       if (rig && (obj === rig.object3D || rig.object3D.contains(obj))) return;
       if (monster && (obj === monster.object3D || monster.object3D.contains(obj))) return;
       var box = new THREE.Box3().setFromObject(obj);
@@ -217,6 +217,7 @@
           new THREE.BoxGeometry(size.x + 0.35, 0.38, size.z + 0.35),
           trimMat
         );
+        ledge.userData.isLedge = true;
         ledge.position.set(center.x, box.max.y + 0.18, center.z);
         scene.object3D.add(ledge);
       }
