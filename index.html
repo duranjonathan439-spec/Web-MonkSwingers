@@ -98,7 +98,7 @@
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, w, h);
 
-          for (var i = 0; i < 240; i++) {
+          for (var i = 0; 240 > i; i++) {
             var x = Math.random() * w;
             var y = Math.random() * h;
             var r = 8 + Math.random() * 26;
@@ -125,8 +125,8 @@
           var cellW = w / cols;
           var cellH = h / rows;
 
-          for (var r = 0; r < rows; r++) {
-            for (var c = 0; c < cols; c++) {
+          for (var r = 0; rows > r; r++) {
+            for (var c = 0; cols > c; c++) {
               var wx = c * cellW + padX * 0.5;
               var wy = r * cellH + padY * 0.5;
               var ww = cellW - padX;
@@ -155,7 +155,7 @@
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, w, h);
 
-          for (var i = 0; i < 120; i++) {
+          for (var i = 0; 120 > i; i++) {
             ctx.fillStyle = 'rgba(0,0,0,0.035)';
             ctx.beginPath();
             ctx.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 28, 0, Math.PI * 2);
@@ -164,13 +164,13 @@
 
           ctx.strokeStyle = '#121316';
           ctx.lineCap = 'round';
-          for (var c = 0; c < 12; c++) {
+          for (var c = 0; 12 > c; c++) {
             var x = Math.random() * w;
             var y = Math.random() * h;
             ctx.lineWidth = 2 + Math.random() * 3;
             ctx.beginPath();
             ctx.moveTo(x, y);
-            for (var s = 0; s < 7; s++) {
+            for (var s = 0; 7 > s; s++) {
               x += (Math.random() - 0.5) * 60;
               y += (Math.random() - 0.5) * 60;
               ctx.lineTo(x, y);
@@ -190,7 +190,7 @@
           ctx.fillRect(0, 0, w, h);
 
           ctx.fillStyle = 'rgba(15, 20, 26, 0.55)';
-          for (var y = 48; y < h; y += 64) {
+          for (var y = 48; h > y; y += 64) {
             ctx.fillRect(0, y, w, 8);
           }
           ctx.fillStyle = '#d97706';
@@ -201,7 +201,7 @@
       function addEl(parent, tag, attrs) {
         var el = document.createElement(tag);
         var keys = Object.keys(attrs);
-        for (var i = 0; i < keys.length; i++) {
+        for (var i = 0; keys.length > i; i++) {
           el.setAttribute(keys[i], attrs[keys[i]]);
         }
         parent.appendChild(el);
@@ -227,7 +227,7 @@
             var goalY = this.isOpen ? this.data.openY : this.data.closedY;
             var pos = this.el.object3D.position;
             var diff = goalY - pos.y;
-            if (Math.abs(diff) <= 0.02) {
+            if (0.02 >= Math.abs(diff)) {
               pos.y = goalY;
             } else {
               pos.y += Math.sign(diff) * Math.min(Math.abs(diff), this.data.speed * dt);
@@ -271,9 +271,9 @@
               '[hand-controls], [oculus-touch-controls], #ape-arm-left, #ape-arm-right'
             );
             var probe = new THREE.Vector3();
-            for (var i = 0; i < hands.length; i++) {
+            for (var i = 0; hands.length > i; i++) {
               hands[i].object3D.getWorldPosition(probe);
-              if (probe.distanceTo(btnPos) < 0.85) {
+              if (0.85 > probe.distanceTo(btnPos)) {
                 this.press();
                 break;
               }
