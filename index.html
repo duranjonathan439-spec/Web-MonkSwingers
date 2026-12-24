@@ -204,7 +204,14 @@
 
           const cam = document.createElement('a-camera');
           cam.setAttribute('position', '0 1.6 0');
-          rig.appendChild(cam);
+          rig.appendChild(cam);const ape = document.createElement('a-plane');
+ape.setAttribute('id', 'player-ape');
+ape.setAttribute('position', '0 1.2 -1.8');
+ape.setAttribute('width', '2.2');
+ape.setAttribute('height', '2.2');
+ape.setAttribute('cutout-white', 'src: ape.png');
+rig.appendChild(ape);
+
           scene.appendChild(rig);
         };
         document.head.appendChild(s);
