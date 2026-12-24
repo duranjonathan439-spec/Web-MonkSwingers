@@ -252,14 +252,23 @@
           }
         });
 
-        AFRAME.registerComponent('monster-chase', {
+                AFRAME.registerComponent('monster-chase', {
           schema: { target: { type: 'string', default: '#rig' }, speed: { default: 4.2 } },
+          init: function () { this.walkPhase = 0; },
           tick: function (_, dtMs) {
             var dt = Math.min((dtMs || 16) / 1000, 0.05);
             var rig = document.querySelector(this.data.target);
             if (!rig) return;
-            var pos = this.el.object3D.position;
+            var armL = this.el.querySelector('#monster-arm-left');
+            var armR = this.el.querySelector('#monster-arm-right');
             var goal = rig.object3D.position;
+            var inLobby = goal.x >= -11 && 11 >= goal.x && goal.z >= 39.5 && 59.5 >= goal.z;
+            if (inLobby) {
+              if (armL) armL.object3D.rotation.x = 0;
+              if (armR) armR.object3D.rotation.x = 0;
+              return;
+            }
+            var pos = this.el.object3D.position;
             var dx = goal.x - pos.x;
             var dz = goal.z - pos.z;
             var dist = Math.hypot(dx, dz);
@@ -267,9 +276,15 @@
               pos.x += (dx / dist) * this.data.speed * dt;
               pos.z += (dz / dist) * this.data.speed * dt;
               this.el.object3D.rotation.y = Math.atan2(dx, dz);
+              this.walkPhase += dt * 7.5;
+              var swing = Math.sin(this.walkPhase) * 0.55;
+              if (armL) armL.object3D.rotation.x = swing;
+              if (armR) armR.object3D.rotation.x = -swing;
+              pos.y = Math.abs(Math.cos(this.walkPhase)) * 0.14;
             }
           }
         });
+
 
         var asphalt = makeTex(function (ctx, w, h) {
           ctx.fillStyle = '#20262f';
