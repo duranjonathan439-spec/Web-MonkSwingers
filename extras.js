@@ -313,3 +313,14 @@
               armR.object3D.rotation.x = 0.9 * eased;
             } else if (0.78 > t) {
               var strike = (t - 0.55) / 0.23;
+         armR.object3D.rotation.x = 0.9 - 2.35 * strike;
+} else {
+  armR.object3D.rotation.x = -1.45;
+  if (!grabState.flashed) {
+    grabState.flashed = true;
+    flash.style.opacity = '1';
+    setTimeout(function () { flash.style.opacity = '0'; }, 180);
+  }
+}
+}
+     
