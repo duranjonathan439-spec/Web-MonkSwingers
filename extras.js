@@ -312,35 +312,4 @@
             if (0.55 > t) {
               armR.object3D.rotation.x = 0.9 * eased;
             } else if (0.78 > t) {
-              var strike = (t - 0.55) / 0.23;              var strike = (t - 0.55) / 0.23;
-              armR.object3D.rotation.x = 0.9 - 2.35 * strike;
-            } else {
-              armR.object3D.rotation.x = -1.45;
-              if (!grabState.flashed) {
-                grabState.flashed = true;
-                flash.style.opacity = '1';
-                setTimeout(function () { flash.style.opacity = '0'; }, 180);
-              }
-            }
-          }
-
-          if (t >= 1.15) {
-            grabState = null;
-            p.set(0, 0, 49.5);
-            rig.object3D.rotation.set(0, 0, 0);
-            if (armL) armL.object3D.rotation.x = 0;
-            if (armR) armR.object3D.rotation.x = 0;
-            if (loco) loco.play();
-            if (chase) chase.play();
-            if (hud) hud.textContent = 'Web-MonkSwingers ready';
-          }
-        }
-      }
-
-      requestAnimationFrame(stepGrab);
-    }
-
-    requestAnimationFrame(stepGrab);
-  });
-})();
-
+              var strike = (t - 0.55) / 0.23;
