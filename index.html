@@ -146,7 +146,12 @@
           }
         }, 1, 2);
 
-        var scene = addEl(document.body, 'a-scene', {         addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.3 });
+               var scene = addEl(document.body, 'a-scene', {
+          background: 'color: #16213e',
+          fog: 'type: linear; color: #16213e; near: 30; far: 140'
+        });
+        addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.3 });
+ 
         addEl(scene, 'a-light', { type: 'directional', color: '#ffffff', intensity: 1.1, position: '16 28 22' });
         applyMat(addEl(scene, 'a-plane', { rotation: '-90 0 0', width: 180, height: 180 }), asphalt, 0.9, 0.05);
         applyMat(addEl(scene, 'a-box', { position: '0 0.01 49.5', width: 22, height: 0.02, depth: 20 }), grassTex, 0.9, 0.02);
