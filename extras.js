@@ -323,4 +323,22 @@
   }
 }
 }
+          if (t >= 1.15) {
+  grabState = null;
+  p.set(0, 0, 49.5);
+  rig.object3D.rotation.set(0, 0, 0);
+  if (armL) armL.object3D.rotation.x = 0;
+  if (armR) armR.object3D.rotation.x = 0;
+  if (loco) loco.play();
+  if (chase) chase.play();
+  if (hud) hud.textContent = 'Web-MonkSwingers ready';
+}
+}
+}
+requestAnimationFrame(stepGrab);
+}
+requestAnimationFrame(stepGrab);
+});
+})();
+
      
