@@ -236,3 +236,114 @@
         }, 6, 6);
 
         var wallTex = makeTex(function (ctx, w, h) {
+          ctx.fillStyle = '#3b3f46';
+          ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#14161a';
+          ctx.lineWidth = 4;
+          for (var i = 0; 12 > i; i++) {
+            var x = Math.random() * w;
+            var y = Math.random() * h;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + (Math.random() - 0.5) * 140, y + (Math.random() - 0.5) * 140);
+            ctx.stroke();
+          }
+        }, 2, 1);
+
+        var doorTex = makeTex(function (ctx, w, h) {
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(15,20,26,0.55)';
+          for (var y = 48; h > y; y += 64) ctx.fillRect(0, y, w, 8);
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(0, h - 36, w, 36);
+        }, 1, 1);
+
+        var bldgTex = makeTex(function (ctx, w, h) {
+          var g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#334155');
+          g.addColorStop(1, '#1e293b');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          for (var r = 0; 10 > r; r++) {
+            for (var c = 0; 6 > c; c++) {
+              var lit = (r * 7 + c * 13) % 4 === 0;
+              ctx.fillStyle = lit ? '#fde68a' : '#0f172a';
+              ctx.fillRect(c * 85 + 10, r * 51 + 8, 65, 35);
+            }
+          }
+        }, 1, 2);
+
+        var scene = addEl(document.body, 'a-scene', {
+          background: 'color: #16213e',
+          fog: 'type: linear; color: #16213e; near: 35; far: 150'
+        });
+        addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.35 });
+        addEl(scene, 'a-light', { type: 'directional', color: '#ffffff', intensity: 1.15, position: '16 28 22' });
+
+        applyMat(addEl(scene, 'a-plane', { rotation: '-90 0 0', width: 180, height: 180 }), asphalt, 0.9, 0.05, '#2b3340');
+        applyMat(addEl(scene, 'a-box', { position: '0 0.05 49.5', width: 22, height: 0.1, depth: 20 }), grassTex, 0.9, 0.02, '#228b22');
+        applyMat(addEl(scene, 'a-box', { position: '0 7.25 49.5', width: 23, height: 0.5, depth: 21 }), wallTex, 0.85, 0.05, '#475569');
+
+        [
+          { position: '-11 3.5 49.5', width: 1, height: 7, depth: 20 },
+          { position: '11 3.5 49.5', width: 1, height: 7, depth: 20 },
+          { position: '0 3.5 59.5', width: 23, height: 7, depth: 1 },
+          { position: '-7 3.5 39.5', width: 9, height: 7, depth: 1 },
+          { position: '7 3.5 39.5', width: 9, height: 7, depth: 1 }
+        ].forEach(function (w) {
+          applyMat(addEl(scene, 'a-box', w), wallTex, 0.85, 0.05, '#64748b');
+        });
+
+        applyMat(addEl(scene, 'a-box', {
+          id: 'lobby-door', position: '0 2.2 39.5', width: 5.2, height: 4.4, depth: 0.45,
+          'rising-door': 'closedY: 2.2; openY: 6.4; speed: 3.4'
+        }), doorTex, 0.55, 0.35, '#d97706');
+
+        addEl(scene, 'a-cylinder', {
+          position: '3.2 1.4 40.3', rotation: '90 0 0', radius: 0.28, height: 0.2,
+          color: '#ef4444', class: 'clickable', 'door-button': 'door: #lobby-door; rig: #rig'
+        });
+
+        [
+          { position: '-24 18 14', width: 14, height: 36, depth: 14 },
+          { position: '24 20 12', width: 14, height: 40, depth: 14 },
+          { position: '-26 16 -16', width: 16, height: 32, depth: 16 },
+          { position: '26 24 -18', width: 16, height: 48, depth: 16 },
+          { position: '-12 22 -36', width: 14, height: 44, depth: 14 },
+          { position: '14 19 -38', width: 14, height: 38, depth: 14 }
+        ].forEach(function (b) {
+          applyMat(addEl(scene, 'a-box', b), bldgTex, 0.45, 0.3, '#334155');
+        });
+
+        [-9, 9].forEach(function (lx) {
+          [4, -18].forEach(function (lz) {
+            addEl(scene, 'a-cylinder', { position: lx + ' 3 ' + lz, radius: 0.14, height: 6, color: '#334155' });
+            addEl(scene, 'a-sphere', { position: lx + ' 6.1 ' + lz, radius: 0.28, color: '#fef08a' });
+          });
+        });
+
+        var monster = addEl(scene, 'a-entity', {
+          id: 'city-monster', position: '0 0 18',
+          'monster-chase': 'target: #rig; speed: 4.2',
+          'lobby-monster-barrier': 'minX: -11; maxX: 11; minZ: 39.5; maxZ: 59.5'
+        });
+        addEl(monster, 'a-cylinder', { position: '0 1.5 0', radius: 0.75, height: 3.0, color: '#111827' });
+        addEl(monster, 'a-sphere', { position: '-0.25 2.4 0.65', radius: 0.14, color: '#ef4444' });
+        addEl(monster, 'a-sphere', { position: '0.25 2.4 0.65', radius: 0.14, color: '#ef4444' });
+
+        var rig = addEl(scene, 'a-entity', { id: 'rig', position: '0 0 47' });
+        addEl(rig, 'a-camera', {
+          position: '0 1.6 0', 'wasd-controls': 'acceleration: 28', 'look-controls': '',
+          cursor: 'rayOrigin: mouse', raycaster: 'objects: .clickable'
+        });
+        addEl(rig, 'a-entity', { id: 'ape-arm-left', 'oculus-touch-controls': 'hand: left' });
+        addEl(rig, 'a-entity', { id: 'ape-arm-right', 'oculus-touch-controls': 'hand: right' });
+        rig.setAttribute('gorilla-loco', '');
+
+        setHud('Web-MonkSwingers ready — swing arms to move');
+      }
+    })();
+  </script>
+</body>
+</html>
