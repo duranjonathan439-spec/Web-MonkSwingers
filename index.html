@@ -1,290 +1,84 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
-  <title>Web-MonkSwingers</title>
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background: #090d16;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: none;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-    #hud {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 50;
-      color: #e2e8f0;
-      background: rgba(9, 13, 22, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 13px;
-      font-weight: 600;
-      pointer-events: none;
-      white-space: nowrap;
-    }
-  </style>
-  <script>
-    (function () {
-      var aframeScript = document.createElement('script');
-      aframeScript.src = 'https://' + 'aframe.io' + '/releases/1.7.0/aframe.min.js';
-      aframeScript.onload = function () {
-        try {
-          initGame();
-        } catch (err) {
-          var hud = document.getElementById('hud');
-          if (hud) hud.textContent = 'ERR: ' + err.message;
-        }
-      };
-      aframeScript.onerror = function () {
-        var hud = document.getElementById('hud');
-        if (hud) hud.textContent = 'ERR: A-Frame failed to load';
-      };
-      document.head.appendChild(aframeScript);
-
-      function makeSmoothTexture(drawFn, repeatX, repeatY) {
-        var canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        var ctx = canvas.getContext('2d');
-        drawFn(ctx, 512, 512);
-
-        var tex = new THREE.CanvasTexture(canvas);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(repeatX || 1, repeatY || 1);
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = 8;
-        tex.needsUpdate = true;
-        return tex;
-      }
-
-      function applySmoothMaterial(el, tex, opts) {
-        var cfg = opts || {};
-        function apply() {
-          var mesh = el.getObject3D('mesh');
-          if (!mesh) return;
-          mesh.traverse(function (node) {
-            if (!node.isMesh) return;
-            node.material = new THREE.MeshStandardMaterial({
-              map: tex,
-              roughness: cfg.roughness !== undefined ? cfg.roughness : 0.78,
-              metalness: cfg.metalness !== undefined ? cfg.metalness : 0.08,
-              side: cfg.doubleSide ? THREE.DoubleSide : THREE.FrontSide
-            });
-            node.material.needsUpdate = true;
-          });
-        }
-        if (el.getObject3D('mesh')) apply();
-        el.addEventListener('object3dset', apply);
-      }
-
-      function createAsphaltTexture() {
-        return makeSmoothTexture(function (ctx, w, h) {
-          var grad = ctx.createLinearGradient(0, 0, w, h);
-          grad.addColorStop(0, '#1e232a');
-          grad.addColorStop(0.5, '#252b34');
-          grad.addColorStop(1, '#1a1f26');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, w, h);
-
-          for (var i = 0; 240 > i; i++) {
-            var x = Math.random() * w;
-            var y = Math.random() * h;
-            var r = 8 + Math.random() * 26;
-            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.04)';
-            ctx.beginPath();
-            ctx.arc(x, y, r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }, 10, 10);
-      }
-
-      function createBuildingTexture() {
-        return makeSmoothTexture(function (ctx, w, h) {
-          var grad = ctx.createLinearGradient(0, 0, 0, h);
-          grad.addColorStop(0, '#2e3642');
-          grad.addColorStop(1, '#1f252e');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, w, h);
-
-          var cols = 6;
-          var rows = 10;
-          var padX = 14;
-          var padY = 12;
-          var cellW = w / cols;
-          var cellH = h / rows;
-
-          for (var r = 0; rows > r; r++) {
-            for (var c = 0; cols > c; c++) {
-              var wx = c * cellW + padX * 0.5;
-              var wy = r * cellH + padY * 0.5;
-              var ww = cellW - padX;
-              var wh = cellH - padY;
-              var lit = (r * 7 + c * 13) % 5 === 0;
-              var wGrad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-              if (lit) {
-                wGrad.addColorStop(0, '#9fb8d4');
-                wGrad.addColorStop(1, '#4c627a');
-              } else {
-                wGrad.addColorStop(0, '#141a22');
-                wGrad.addColorStop(1, '#0d1117');
-              }
-              ctx.fillStyle = wGrad;
-              ctx.fillRect(wx, wy, ww, wh);
-            }
-          }
-        }, 1, 2);
-      }
-
-      function createCrackedWallTexture() {
-        return makeSmoothTexture(function (ctx, w, h) {
-          var grad = ctx.createLinearGradient(0, 0, 0, h);
-          grad.addColorStop(0, '#46494f');
-          grad.addColorStop(1, '#2b2d32');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, w, h);
-
-          for (var i = 0; 120 > i; i++) {
-            ctx.fillStyle = 'rgba(0,0,0,0.035)';
-            ctx.beginPath();
-            ctx.arc(Math.random() * w, Math.random() * h, 10 + Math.random() * 28, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          ctx.strokeStyle = '#121316';
-          ctx.lineCap = 'round';
-          for (var c = 0; 12 > c; c++) {
-            var x = Math.random() * w;
-            var y = Math.random() * h;
-            ctx.lineWidth = 2 + Math.random() * 3;
-            ctx.beginPath();
-            ctx.moveTo(x, y);
-            for (var s = 0; 7 > s; s++) {
-              x += (Math.random() - 0.5) * 60;
-              y += (Math.random() - 0.5) * 60;
-              ctx.lineTo(x, y);
-            }
-            ctx.stroke();
-          }
-        }, 2, 1);
-      }
-
-      function createDoorTexture() {
-        return makeSmoothTexture(function (ctx, w, h) {
-          var grad = ctx.createLinearGradient(0, 0, w, 0);
-          grad.addColorStop(0, '#39414a');
-          grad.addColorStop(0.5, '#4b5563');
-          grad.addColorStop(1, '#313840');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, w, h);
-
-          ctx.fillStyle = 'rgba(15, 20, 26, 0.55)';
-          for (var y = 48; h > y; y += 64) {
-            ctx.fillRect(0, y, w, 8);
-          }
-          ctx.fillStyle = '#d97706';
-          ctx.fillRect(0, h - 34, w, 34);
-        }, 1, 1);
-      }
-
-      function addEl(parent, tag, attrs) {
-        var el = document.createElement(tag);
-        var keys = Object.keys(attrs);
-        for (var i = 0; keys.length > i; i++) {
-          el.setAttribute(keys[i], attrs[keys[i]]);
-        }
-        parent.appendChild(el);
-        return el;
-      }
-
-      function initGame() {
-        AFRAME.registerComponent('rising-door', {
-          schema: {
-            closedY: { type: 'number', default: 2.2 },
-            openY: { type: 'number', default: 6.4 },
-            speed: { type: 'number', default: 3.4 }
-          },
-          init: function () {
-            this.isOpen = false;
-            this.el.object3D.position.y = this.data.closedY;
-          },
-          toggle: function () {
-            this.isOpen = !this.isOpen;
-          },
-          tick: function (_, dtMs) {
-            var dt = Math.min((dtMs || 16) / 1000, 0.05);
-            var goalY = this.isOpen ? this.data.openY : this.data.closedY;
-            var pos = this.el.object3D.position;
-            var diff = goalY - pos.y;
-            if (0.02 >= Math.abs(diff)) {
-              pos.y = goalY;
-            } else {
-              pos.y += Math.sign(diff) * Math.min(Math.abs(diff), this.data.speed * dt);
-            }
-          }
-        });
-
-        AFRAME.registerComponent('door-button', {
-          schema: {
-            door: { type: 'string' },
-            rig: { type: 'string', default: '#rig' }
-          },
-          init: function () {
-            var self = this;
-            this.cooldown = 0;
-            this.active = false;
-            this.press = function () {
-              if (self.cooldown > 0) return;
-              var doorEl = document.querySelector(self.data.door);
-              if (doorEl && doorEl.components['rising-door']) {
-                doorEl.components['rising-door'].toggle();
-                self.active = !self.active;
-                self.el.setAttribute('color', self.active ? '#22c55e' : '#ef4444');
-                self.cooldown = 0.45;
-              }
-            };
-            this.el.addEventListener('click', this.press);
-            this.el.addEventListener('pointerdown', this.press);
-          },
-          tick: function (_, dtMs) {
-            var dt = Math.min((dtMs || 16) / 1000, 0.05);
-            if (this.cooldown > 0) this.cooldown -= dt;
-
-            var rig = document.querySelector(this.data.rig);
-            if (!rig || this.cooldown > 0) return;
-
-            var btnPos = new THREE.Vector3();
-            this.el.object3D.getWorldPosition(btnPos);
-
-            var hands = rig.querySelectorAll(
-              '[hand-controls], [oculus-touch-controls], #ape-arm-left, #ape-arm-right'
-            );
-            var probe = new THREE.Vector3();
-            for (var i = 0; hands.length > i; i++) {
-              hands[i].object3D.getWorldPosition(probe);
-              if (0.85 > probe.distanceTo(btnPos)) {
-                this.press();
-                break;
-              }
-            }
-          }
-        });
-
-        AFRAME.registerComponent('lobby-monster-barrier', {
-          schema: {
-            minX: { type: 'number', default: -11 },
             maxX: { type: 'number', default: 11 },
             minZ: { type: 'number', default: 39.5 },
             maxZ: { type: 'number', default: 59.5 }
           },
+          tick: function () {
+            var p = this.el.object3D.position;
+            if (p.x > this.data.minX && this.data.maxX > p.x &&
+                p.z > this.data.minZ && this.data.maxZ > p.z) {
+              p.z = this.data.minZ - 0.5;
+            }
+          }
+        });
+
+        var scene = addEl(document.body, 'a-scene', {
+          background: 'color: #16213e',
+          fog: 'type: linear; color: #16213e; near: 30; far: 140',
+          renderer: 'antialias: true; colorManagement: true'
+        });
+
+        addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.3 });
+        addEl(scene, 'a-light', { type: 'directional', color: '#ffffff', intensity: 1.1, position: '16 28 22' });
+
+        var ground = addEl(scene, 'a-plane', { rotation: '-90 0 0', width: 180, height: 180 });
+        applySmoothMaterial(ground, createAsphaltTexture(), { roughness: 0.9 });
+
+        var wallTex = createCrackedWallTexture();
+        [
+          { position: '-11 3.5 49.5', width: 1, height: 7, depth: 20 },
+          { position: '11 3.5 49.5', width: 1, height: 7, depth: 20 },
+          { position: '0 3.5 59.5', width: 23, height: 7, depth: 1 },
+          { position: '-7 3.5 39.5', width: 9, height: 7, depth: 1 },
+          { position: '7 3.5 39.5', width: 9, height: 7, depth: 1 }
+        ].forEach(function (attrs) {
+          applySmoothMaterial(addEl(scene, 'a-box', attrs), wallTex);
+        });
+
+        var door = addEl(scene, 'a-box', {
+          id: 'lobby-door',
+          position: '0 2.2 39.5',
+          width: 5.2,
+          height: 4.4,
+          depth: 0.45,
+          'rising-door': 'closedY: 2.2; openY: 6.4; speed: 3.4'
+        });
+        applySmoothMaterial(door, createDoorTexture(), { roughness: 0.55, metalness: 0.35 });
+
+        addEl(scene, 'a-cylinder', {
+          position: '3.2 1.4 40.3',
+          rotation: '90 0 0',
+          radius: 0.28,
+          height: 0.2,
+          color: '#ef4444',
+          class: 'clickable',
+          'door-button': 'door: #lobby-door; rig: #rig'
+        });
+
+        var bldgTex = createBuildingTexture();
+        [
+          { position: '-26 16 12', width: 14, height: 32, depth: 14 },
+          { position: '26 18 10', width: 14, height: 36, depth: 14 },
+          { position: '-28 14 -18', width: 16, height: 28, depth: 16 },
+          { position: '28 22 -20', width: 16, height: 44, depth: 16 },
+          { position: '0 20 -34', width: 22, height: 40, depth: 14 }
+        ].forEach(function (attrs) {
+          applySmoothMaterial(addEl(scene, 'a-box', attrs), bldgTex, { roughness: 0.5, metalness: 0.25 });
+        });
+
+        var rig = addEl(scene, 'a-entity', { id: 'rig', position: '0 0 47' });
+        addEl(rig, 'a-camera', {
+          position: '0 1.6 0',
+          'wasd-controls': 'acceleration: 28',
+          'look-controls': '',
+          cursor: 'rayOrigin: mouse',
+          raycaster: 'objects: .clickable'
+        });
+        addEl(rig, 'a-entity', { id: 'ape-arm-left', 'oculus-touch-controls': 'hand: left' });
+        addEl(rig, 'a-entity', { id: 'ape-arm-right', 'oculus-touch-controls': 'hand: right' });
+
+        setHud('Web-MonkSwingers ready — tap red button or Enter VR');
+      }
+    })();
+  </script>
+</body>
+</html>
