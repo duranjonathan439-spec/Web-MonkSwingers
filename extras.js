@@ -548,4 +548,16 @@
             if (armL) armL.object3D.rotation.x = 0;
             if (armR) armR.object3D.rotation.x = 0;
             monster.setAttribute('monster-chase', savedChase);
+                       if (hud) hud.textContent = 'Web-MonkSwingers ready';
+          }
+        }
+      }
+
+      requestAnimationFrame(tickAll);
+    }
+
+    requestAnimationFrame(tickAll);
+  });
+})();
+ 
  
