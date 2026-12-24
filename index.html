@@ -174,6 +174,15 @@
             }
           }
         });
+        AFRAME.registerComponent('lobby-monster-barrier', {
+          schema: { minX: { default: -11 }, maxX: { default: 11 }, minZ: { default: 39.5 }, maxZ: { default: 59.5 } },
+          tick: function () {
+            var p = this.el.object3D.position;
+            if (p.x > this.data.minX && this.data.maxX > p.x && p.z > this.data.minZ && this.data.maxZ > p.z) {
+              p.z = this.data.minZ - 0.5;
+            }
+          }
+        });
 
                 AFRAME.registerComponent('monster-chase', {
           schema: { target: { type: 'string', default: '#rig' }, speed: { default: 4.2 } },
