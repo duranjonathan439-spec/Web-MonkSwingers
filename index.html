@@ -31,16 +31,17 @@
 
       function makeTex(fn, rx, ry) {
         var c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        fn(c.getContext('2d'), 256, 256);
+        c.width = 512; c.height = 512;
+        fn(c.getContext('2d'), 512, 512);
         var t = new THREE.CanvasTexture(c);
         t.colorSpace = THREE.SRGBColorSpace;
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.repeat.set(rx || 1, ry || 1);
+        t.needsUpdate = true;
         return t;
       }
 
-            function applyMat(el, tex, r, m, fallbackColor) {
+      function applyMat(el, tex, r, m, fallbackColor) {
         if (fallbackColor) el.setAttribute('color', fallbackColor);
         if (tex) tex.needsUpdate = true;
         function go() {
@@ -48,7 +49,7 @@
           if (mesh) mesh.traverse(function (n) {
             if (n.isMesh) {
               n.material = new THREE.MeshStandardMaterial({
-                color: fallbackColor || '#ffffff',
+                color: '#ffffff',
                 map: tex,
                 roughness: r,
                 metalness: m
@@ -61,7 +62,6 @@
         el.addEventListener('object3dset', go);
         el.addEventListener('loaded', go);
       }
-
 
       function addEl(p, tag, attrs) {
         var el = document.createElement(tag);
@@ -88,7 +88,8 @@
           schema: { door: { type: 'string' }, rig: { type: 'string', default: '#rig' } },
           init: function () {
             var self = this;
-            this.cd = 0; this.active = false;
+            this.cd = 0;
+            this.active = false;
             this.press = function () {
               if (self.cd > 0) return;
               var d = document.querySelector(self.data.door);
@@ -117,6 +118,74 @@
           }
         });
 
+        AFRAME.registerComponent('gorilla-loco', {
+          schema: { gravity: { default: -15.5 }, handRadius: { default: 0.24 }, pushBoost: { default: 1.28 }, maxSpeed: { default: 11.5 } },
+          init: function () {
+            this.vel = new THREE.Vector3();
+            this.prev = { left: null, right: null };
+            this.rx = 0;
+            this.turnLock = false;
+            var self = this;
+            var r = document.querySelector('#ape-arm-right');
+            if (r) r.addEventListener('thumbstickmoved', function (e) { self.rx = e.detail.x; });
+          },
+          clampHand: function (pos) {
+            var r = this.data.handRadius;
+            var hit = false;
+            var push = new THREE.Vector3();
+            if (r > pos.y) { push.y += r - pos.y; hit = true; }
+            if (pos.z > 39.5 - r && 59.5 + r > pos.z && 7.0 > pos.y) {
+              if (-10.5 + r > pos.x) { push.x += (-10.5 + r) - pos.x; hit = true; }
+              if (pos.x > 10.5 - r) { push.x += (10.5 - r) - pos.x; hit = true; }
+              if (pos.z > 59.0 - r) { push.z += (59.0 - r) - pos.z; hit = true; }
+            }
+            return { hit: hit, push: push };
+          },
+          tick: function (_, dtMs) {
+            var dt = Math.min((dtMs || 16) / 1000, 0.05);
+            var rigObj = this.el.object3D;
+            if (Math.abs(this.rx) > 0.65 && !this.turnLock) {
+              rigObj.rotation.y -= Math.sign(this.rx) * (Math.PI / 4);
+              this.turnLock = true;
+            } else if (0.3 > Math.abs(this.rx)) {
+              this.turnLock = false;
+            }
+            var hands = [
+              { k: 'left', el: document.querySelector('#ape-arm-left') },
+              { k: 'right', el: document.querySelector('#ape-arm-right') }
+            ];
+            var grounded = false;
+            var launch = new THREE.Vector3();
+            for (var i = 0; hands.length > i; i++) {
+              var h = hands[i];
+              if (!h.el) continue;
+              var now = new THREE.Vector3();
+              h.el.object3D.getWorldPosition(now);
+              var col = this.clampHand(now);
+              var prev = this.prev[h.k];
+              if (col.hit && prev) {
+                grounded = true;
+                rigObj.position.add(col.push);
+                launch.addScaledVector(now.clone().sub(prev).divideScalar(dt), -this.data.pushBoost);
+              }
+              this.prev[h.k] = now;
+            }
+            if (grounded) {
+              if (launch.length() > this.data.maxSpeed) launch.setLength(this.data.maxSpeed);
+              this.vel.lerp(launch, 0.65);
+            } else {
+              this.vel.y += this.data.gravity * dt;
+            }
+            rigObj.position.addScaledVector(this.vel, dt);
+            if (0 > rigObj.position.y) {
+              rigObj.position.y = 0;
+              if (0 > this.vel.y) this.vel.y = 0;
+              this.vel.x *= 0.88;
+              this.vel.z *= 0.88;
+            }
+          }
+        });
+
         AFRAME.registerComponent('lobby-monster-barrier', {
           schema: { minX: { default: -11 }, maxX: { default: 11 }, minZ: { default: 39.5 }, maxZ: { default: 59.5 } },
           tick: function () {
@@ -127,136 +196,43 @@
           }
         });
 
-        var asphalt = makeTex(function (ctx, w, h) {
-          ctx.fillStyle = '#20262f'; ctx.fillRect(0, 0, w, h);
-          ctx.fillStyle = 'rgba(255,255,255,0.03)';
-          for (var i = 0; 90 > i; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 14, 14);
-        }, 10, 10);
-
-        var wallTex = makeTex(function (ctx, w, h) {
-          ctx.fillStyle = '#3b3f46'; ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = '#14161a'; ctx.lineWidth = 3;
-          for (var i = 0; 8 > i; i++) {
-            ctx.beginPath(); ctx.moveTo(Math.random() * w, Math.random() * h);
-            ctx.lineTo(Math.random() * w, Math.random() * h); ctx.stroke();
-          }
-        }, 2, 1);
-
-        var doorTex = makeTex(function (ctx, w, h) {
-          ctx.fillStyle = '#475569'; ctx.fillRect(0, 0, w, h);
-          ctx.fillStyle = '#d97706'; ctx.fillRect(0, h - 22, w, 22);
-        }, 1, 1);
-
-        var bldgTex = makeTex(function (ctx, w, h) {
-          ctx.fillStyle = '#252d38'; ctx.fillRect(0, 0, w, h);
-          for (var r = 0; 8 > r; r++) {
-            for (var c = 0; 4 > c; c++) {
-              ctx.fillStyle = (r * 3 + c) % 4 === 0 ? '#93c5fd' : '#0f172a';
-              ctx.fillRect(c * 64 + 10, r * 32 + 6, 44, 20);
+        AFRAME.registerComponent('monster-chase', {
+          schema: { target: { type: 'string', default: '#rig' }, speed: { default: 4.2 } },
+          tick: function (_, dtMs) {
+            var dt = Math.min((dtMs || 16) / 1000, 0.05);
+            var rig = document.querySelector(this.data.target);
+            if (!rig) return;
+            var pos = this.el.object3D.position;
+            var goal = rig.object3D.position;
+            var dx = goal.x - pos.x;
+            var dz = goal.z - pos.z;
+            var dist = Math.hypot(dx, dz);
+            if (dist > 1.2) {
+              pos.x += (dx / dist) * this.data.speed * dt;
+              pos.z += (dz / dist) * this.data.speed * dt;
+              this.el.object3D.rotation.y = Math.atan2(dx, dz);
             }
           }
-        }, 1, 2);
-
-               var scene = addEl(document.body, 'a-scene', {
-          background: 'color: #16213e',
-          fog: 'type: linear; color: #16213e; near: 30; far: 140'
-        });
-        addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.3 });
- 
-        addEl(scene, 'a-light', { type: 'directional', color: '#ffffff', intensity: 1.1, position: '16 28 22' });
-        applyMat(addEl(scene, 'a-plane', { rotation: '-90 0 0', width: 180, height: 180 }), asphalt, 0.9, 0.05);
-        applyMat(addEl(scene, 'a-box', { position: '0 0.01 49.5', width: 22, height: 0.02, depth: 20 }), grassTex, 0.9, 0.02);
-        applyMat(addEl(scene, 'a-box', { position: '0 7.25 49.5', width: 23, height: 0.5, depth: 21 }), wallTex, 0.85, 0.05);
-        [
-          { position: '-11 3.5 49.5', width: 1, height: 7, depth: 20 },
-          { position: '11 3.5 49.5', width: 1, height: 7, depth: 20 },
-          { position: '0 3.5 59.5', width: 23, height: 7, depth: 1 },
-          { position: '-7 3.5 39.5', width: 9, height: 7, depth: 1 },
-          { position: '7 3.5 39.5', width: 9, height: 7, depth: 1 }
-        ].forEach(function (w) { applyMat(addEl(scene, 'a-box', w), wallTex, 0.85, 0.05); });
-        applyMat(addEl(scene, 'a-box', {
-          id: 'lobby-door', position: '0 2.2 39.5', width: 5.2, height: 4.4, depth: 0.45,
-          'rising-door': 'closedY: 2.2; openY: 6.4; speed: 3.4'
-        }), doorTex, 0.55, 0.35);
-        addEl(scene, 'a-cylinder', {
-          position: '3.2 1.4 40.3', rotation: '90 0 0', radius: 0.28, height: 0.2,
-          color: '#ef4444', class: 'clickable', 'door-button': 'door: #lobby-door; rig: #rig'
-        });
-        [
-          { position: '-26 16 12', width: 14, height: 32, depth: 14 },
-          { position: '26 18 10', width: 14, height: 36, depth: 14 },
-          { position: '-28 14 -18', width: 16, height: 28, depth: 16 },
-          { position: '28 22 -20', width: 16, height: 44, depth: 16 },
-          { position: '0 20 -34', width: 22, height: 40, depth: 14 }
-        ].forEach(function (b) { applyMat(addEl(scene, 'a-box', b), bldgTex, 0.5, 0.25); });
-        var monster = addEl(scene, 'a-entity', {
-          id: 'city-monster', position: '0 0 18',
-          'monster-chase': 'target: #rig; speed: 4.2',
-          'lobby-monster-barrier': 'minX: -11; maxX: 11; minZ: 39.5; maxZ: 59.5'
-        });
-        addEl(monster, 'a-cylinder', { position: '0 1.5 0', radius: 0.75, height: 3.0, color: '#111827' });
-        addEl(monster, 'a-sphere', { position: '-0.25 2.4 0.65', radius: 0.14, color: '#ef4444' });
-        addEl(monster, 'a-sphere', { position: '0.25 2.4 0.65', radius: 0.14, color: '#ef4444' });
-        var rig = addEl(scene, 'a-entity', { id: 'rig', position: '0 0 47' });
-        addEl(rig, 'a-camera', {
-          position: '0 1.6 0', 'wasd-controls': 'acceleration: 28', 'look-controls': '',
-          cursor: 'rayOrigin: mouse', raycaster: 'objects: .clickable'
-        });
-        addEl(rig, 'a-entity', { id: 'ape-arm-left', 'oculus-touch-controls': 'hand: left' });
-        addEl(rig, 'a-entity', { id: 'ape-arm-right', 'oculus-touch-controls': 'hand: right' });
-        rig.setAttribute('gorilla-loco', '');
-        setHud('Web-MonkSwingers ready — swing arms to move');
-      }
-    })();
-  </script>
-</body>
-</html>
-
-          background: 'color: #16213e',
-          fog: 'type: linear; color: #16213e; near: 30; far: 140'
-        });
-        addEl(scene, 'a-light', { type: 'hemisphere', color: '#e2e8f0', groundColor: '#334155', intensity: 1.3 });
-        addEl(scene, 'a-light', { type: 'directional', color: '#ffffff', intensity: 1.1, position: '16 28 22' });
-
-        applyMat(addEl(scene, 'a-plane', { rotation: '-90 0 0', width: 180, height: 180 }), asphalt, 0.9, 0.05);
-
-        [
-          { position: '-11 3.5 49.5', width: 1, height: 7, depth: 20 },
-          { position: '11 3.5 49.5', width: 1, height: 7, depth: 20 },
-          { position: '0 3.5 59.5', width: 23, height: 7, depth: 1 },
-          { position: '-7 3.5 39.5', width: 9, height: 7, depth: 1 },
-          { position: '7 3.5 39.5', width: 9, height: 7, depth: 1 }
-        ].forEach(function (w) { applyMat(addEl(scene, 'a-box', w), wallTex, 0.85, 0.05); });
-
-        applyMat(addEl(scene, 'a-box', {
-          id: 'lobby-door', position: '0 2.2 39.5', width: 5.2, height: 4.4, depth: 0.45,
-          'rising-door': 'closedY: 2.2; openY: 6.4; speed: 3.4'
-        }), doorTex, 0.55, 0.35);
-
-        addEl(scene, 'a-cylinder', {
-          position: '3.2 1.4 40.3', rotation: '90 0 0', radius: 0.28, height: 0.2,
-          color: '#ef4444', class: 'clickable', 'door-button': 'door: #lobby-door; rig: #rig'
         });
 
-        [
-          { position: '-26 16 12', width: 14, height: 32, depth: 14 },
-          { position: '26 18 10', width: 14, height: 36, depth: 14 },
-          { position: '-28 14 -18', width: 16, height: 28, depth: 16 },
-          { position: '28 22 -20', width: 16, height: 44, depth: 16 },
-          { position: '0 20 -34', width: 22, height: 40, depth: 14 }
-        ].forEach(function (b) { applyMat(addEl(scene, 'a-box', b), bldgTex, 0.5, 0.25); });
+        var asphalt = makeTex(function (ctx, w, h) {
+          ctx.fillStyle = '#20262f';
+          ctx.fillRect(0, 0, w, h);
+          for (var i = 0; 220 > i; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.06)';
+            ctx.fillRect(Math.random() * w, Math.random() * h, 18, 18);
+          }
+          ctx.fillStyle = 'rgba(250,204,21,0.35)';
+          ctx.fillRect(w * 0.48, 0, w * 0.04, h * 0.45);
+        }, 12, 12);
 
-        var rig = addEl(scene, 'a-entity', { id: 'rig', position: '0 0 47' });
-        addEl(rig, 'a-camera', {
-          position: '0 1.6 0', 'wasd-controls': 'acceleration: 28', 'look-controls': '',
-          cursor: 'rayOrigin: mouse', raycaster: 'objects: .clickable'
-        });
-        addEl(rig, 'a-entity', { id: 'ape-arm-left', 'oculus-touch-controls': 'hand: left' });
-        addEl(rig, 'a-entity', { id: 'ape-arm-right', 'oculus-touch-controls': 'hand: right' });
+        var grassTex = makeTex(function (ctx, w, h) {
+          ctx.fillStyle = '#228b22';
+          ctx.fillRect(0, 0, w, h);
+          for (var i = 0; 220 > i; i++) {
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,60,0,0.14)';
+            ctx.fillRect(Math.random() * w, Math.random() * h, 14, 14);
+          }
+        }, 6, 6);
 
-        setHud('Web-MonkSwingers ready — tap red button or Enter VR');
-      }
-    })();
-  </script>
-</body>
-</html>
+        var wallTex = makeTex(function (ctx, w, h) {
